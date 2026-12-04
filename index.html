@@ -47,6 +47,9 @@ const KEY='llKey';
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const store={get(){try{return localStorage.getItem(KEY)}catch(e){return null}},set(v){try{localStorage.setItem(KEY,v);return true}catch(e){return false}},del(){try{localStorage.removeItem(KEY)}catch(e){}}};
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const inapp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\/|Snapchat|TikTok|; wv\)/i.test(navigator.userAgent);
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;const b=document.getElementById('inst');if(b)b.style.display='block'});
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function open(key){const E=window.ENC;const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(E.i)},key,b64(E.c));
   const html=new TextDecoder().decode(pt);document.open();document.write(html);document.close()}
@@ -58,10 +61,13 @@ function showLogin(msg){
    <p>A grown-up types the admin password <b>once</b> to approve this ${ios?'iPad / iPhone':'device'}. After that the children can use the app straight away.</p>
    <form id="f"><input id="pw" type="password" autocomplete="current-password" placeholder="Admin password" aria-label="Admin password" required>
    <div class="err" id="err">${msg||''}</div><button id="go">Approve this device</button></form>
-   ${standalone?'':`<details ${ios?'open':''}><summary>📲 Put the app on the home screen first</summary>
+   ${standalone?'':`<button type="button" id="inst" style="display:${deferred?'block':'none'};margin-top:14px;background:#22b573;box-shadow:0 5px 0 #168a55">📲 Install the app on this phone</button>`}
+   ${inapp&&!standalone?`<p class="err" style="margin-top:12px">This link opened inside another app. Tap ⋮ or ⋯ and choose <b>Open in ${ios?'Safari':'Chrome'}</b>, then add it to the home screen.</p>`:''}
+   ${standalone?'':`<details open><summary>📲 Put the app on the home screen first</summary>
     ${ios?`<ol><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b> ⬆️ then <b>Add to Home Screen</b> → <b>Add</b>.</li><li>Open <b>Little Leaders</b> from the home screen and type the admin password there.</li></ol><p class="small">On iPhone and iPad the home-screen app keeps its own approval, so approve it from the icon, not in Safari.</p>`
     :`<ol><li>Open this page in <b>Chrome</b>.</li><li>Tap <b>⋮</b> → <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Open <b>Little Leaders</b> from the home screen and type the admin password.</li></ol>`}</details>`}
    <p class="small">Private learning app for one class. Nothing in it can be seen without the admin password.</p>`;
+  const ib=document.getElementById('inst');if(ib)ib.onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;ib.style.display='none'};
   document.getElementById('f').onsubmit=async e=>{e.preventDefault();const b=document.getElementById('go'),er=document.getElementById('err');b.disabled=true;b.textContent='Checking…';er.textContent='';
     try{const k=await derive(document.getElementById('pw').value);await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(window.ENC.i)},k,b64(window.ENC.c));
       const raw=await crypto.subtle.exportKey('raw',k);const s=btoa(String.fromCharCode(...new Uint8Array(raw)));
